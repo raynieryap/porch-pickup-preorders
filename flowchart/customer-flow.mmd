@@ -1,0 +1,15 @@
+flowchart TD
+    A([Start: customer opens preorder site]) --> B[Browse cookie menu<br/>packs of 6, prices in AUD]
+    B --> C[Choose cookies and pack quantities]
+    C --> D{At least one pack selected?}
+    D -- No --> C
+    D -- Yes --> E[Review items and total]
+    E --> F[Enter name, pickup date and pickup time]
+    F --> G{Details complete and correct?}
+    G -- No, edit --> C
+    G -- Yes --> H[Place test preorder<br/>no card details, no payment taken]
+    H --> I[Pickup confirmation shown<br/>order reference, items, total, date and time]
+    I --> J[Customer arrives at pickup time]
+    J --> K[Show pickup confirmation]
+    K --> L[Collect cookies]
+    L --> M([End])

@@ -1,0 +1,110 @@
+<!doctype html>
+<html lang="en-AU">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Porch Pickup Preorders</title>
+<style>
+  :root{--ink:#2b2118;--muted:#6b5a4a;--accent:#8a5426;--line:#e5cdb0;--bg:#fff8ef;--card:#fff}
+  *{box-sizing:border-box} body{font-family:system-ui,-apple-system,Segoe UI,sans-serif;margin:0;background:var(--bg);color:var(--ink)}
+  main{max-width:820px;margin:0 auto;padding:32px 20px 56px}
+  h1{font-size:36px;margin:0 0 8px} h2{margin-top:32px} .sub,.muted{color:var(--muted)}
+  .test{background:#fff3df;border:1px solid var(--line);border-radius:14px;padding:12px 16px}
+  .item{display:flex;justify-content:space-between;gap:16px;align-items:center;background:var(--card);border:1px solid var(--line);border-radius:16px;padding:16px;margin:12px 0}
+  .item h3{margin:0 0 4px} .price{font-weight:800;white-space:nowrap}
+  .qty{display:flex;align-items:center;gap:10px} .qty button{width:38px;height:38px;border-radius:999px;border:1px solid var(--line);background:#fff;font-size:20px;cursor:pointer}
+  .qty output{min-width:24px;text-align:center;font-weight:800}
+  label{display:block;font-weight:700;margin:16px 0 6px} input{width:100%;padding:12px;border:1px solid var(--line);border-radius:12px;font:inherit;background:#fff}
+  .grid{display:grid;grid-template-columns:1fr 1fr;gap:16px} @media(max-width:640px){.grid{grid-template-columns:1fr}.item{align-items:flex-start;flex-direction:column}}
+  .total{font-size:22px;font-weight:900;margin:24px 0}
+  .primary{background:var(--accent);color:#fff;border:0;border-radius:999px;padding:14px 22px;font:inherit;font-weight:800;cursor:pointer}
+  .primary:disabled{opacity:.45;cursor:not-allowed}
+  #confirmation{display:none;background:#eef7ea;border:1px solid #b9d6ae;border-radius:18px;padding:20px;margin-top:28px}
+  #error{color:#9b2c2c;font-weight:700;min-height:24px}
+</style>
+</head>
+<body>
+<main>
+  <h1>Porch Pickup Preorders</h1>
+  <p class="sub">Choose your cookie packs, pick a pickup time, and collect locally.</p>
+  <p class="test"><strong>Test mode:</strong> place a test order to see the pickup confirmation. No card details are requested and no payment is taken.</p>
+
+  <h2>Choose your cookies</h2>
+  <div id="menu"></div>
+
+  <h2>Pickup details</h2>
+  <label for="name">Name for pickup</label>
+  <input id="name" autocomplete="name" placeholder="Your name">
+  <div class="grid">
+    <div><label for="date">Pickup date</label><input id="date" type="date"></div>
+    <div><label for="time">Pickup time</label><input id="time" type="time"></div>
+  </div>
+
+  <p class="total">Total: <span id="total">A$0.00</span></p>
+  <p id="error" role="alert"></p>
+  <button class="primary" id="place" type="button">Place test preorder</button>
+
+  <section id="confirmation" aria-live="polite"></section>
+</main>
+<script>
+const MENU = [
+  {id:'CK-CHOC', item:'Chocolate Chip', cookiesPerPack:6, priceAud:14},
+  {id:'CK-GING', item:'Gingerbread', cookiesPerPack:6, priceAud:15},
+  {id:'CK-SUGAR', item:'Vanilla Sugar', cookiesPerPack:6, priceAud:14},
+  {id:'CK-DOUBLE', item:'Double Chocolate', cookiesPerPack:6, priceAud:16},
+  {id:'CK-OAT', item:'Oatmeal Raisin', cookiesPerPack:6, priceAud:14}
+];
+const quantities = Object.fromEntries(MENU.map(m => [m.id, 0]));
+const money = n => 'A$' + n.toFixed(2);
+const menuEl = document.getElementById('menu');
+
+function renderMenu() {
+  menuEl.innerHTML = MENU.map(m => `
+    <article class="item">
+      <div><h3>${m.item}</h3><div class="muted">Pack of ${m.cookiesPerPack} cookies</div></div>
+      <div class="price">${money(m.priceAud)} / pack</div>
+      <div class="qty" aria-label="Quantity for ${m.item}">
+        <button type="button" data-dec="${m.id}" aria-label="Remove one pack of ${m.item}">−</button>
+        <output id="qty-${m.id}">0</output>
+        <button type="button" data-inc="${m.id}" aria-label="Add one pack of ${m.item}">+</button>
+      </div>
+    </article>`).join('');
+  menuEl.querySelectorAll('[data-inc]').forEach(b => b.onclick = () => change(b.dataset.inc, 1));
+  menuEl.querySelectorAll('[data-dec]').forEach(b => b.onclick = () => change(b.dataset.dec, -1));
+  updateTotal();
+}
+function change(id, delta) {
+  quantities[id] = Math.max(0, quantities[id] + delta);
+  document.getElementById('qty-' + id).textContent = quantities[id];
+  updateTotal();
+}
+function selected() { return MENU.filter(m => quantities[m.id] > 0); }
+function total() { return selected().reduce((sum,m) => sum + quantities[m.id] * m.priceAud, 0); }
+function updateTotal() { document.getElementById('total').textContent = money(total()); }
+
+document.getElementById('place').addEventListener('click', () => {
+  const name = document.getElementById('name').value.trim();
+  const date = document.getElementById('date').value;
+  const time = document.getElementById('time').value;
+  const error = document.getElementById('error');
+  if (!selected().length) { error.textContent = 'Choose at least one pack first.'; return; }
+  if (!name || !date || !time) { error.textContent = 'Add your name, pickup date and pickup time.'; return; }
+  error.textContent = '';
+  const ref = 'TEST-' + Math.random().toString(36).slice(2,8).toUpperCase();
+  const lines = selected().map(m => `<li>${quantities[m.id]} × ${m.item} (pack of ${m.cookiesPerPack}) — ${money(quantities[m.id] * m.priceAud)}</li>`).join('');
+  const niceDate = new Date(date + 'T12:00:00').toLocaleDateString('en-AU', {weekday:'long', day:'numeric', month:'long', year:'numeric'});
+  const box = document.getElementById('confirmation');
+  box.style.display = 'block';
+  box.innerHTML = `<h2>Pickup confirmation</h2>
+    <p><strong>Order reference:</strong> ${ref}</p>
+    <p><strong>Name:</strong> ${name.replace(/[<>&"]/g,'')}</p>
+    <p><strong>Pickup:</strong> ${niceDate} at ${time}</p>
+    <ul>${lines}</ul>
+    <p><strong>Total:</strong> ${money(total())}</p>
+    <p>Show this confirmation when you collect your cookies. This was a test order — no payment was taken.</p>`;
+  box.scrollIntoView({behavior:'smooth', block:'start'});
+});
+renderMenu();
+</script>
+</body>
+</html>
